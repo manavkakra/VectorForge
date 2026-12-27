@@ -1,0 +1,6 @@
+numpy
+pybind11
+matplotlib
+pytest
+# optional, for real semantic search in the demo app:
+sentence-transformers

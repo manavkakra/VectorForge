@@ -1,0 +1,88 @@
+Loading 1,000 vectors
+n=1,000 flat {}: recall=1.0000 mean=0.022ms build=0.0s
+Building hnsw {'M': 16, 'ef_construction': 200, 'seed': 42}
+n=1,000 hnsw {'ef': 20}: recall=0.9880 mean=0.015ms build=0.0s
+n=1,000 hnsw {'ef': 40}: recall=0.9985 mean=0.022ms build=0.0s
+n=1,000 hnsw {'ef': 80}: recall=1.0000 mean=0.033ms build=0.0s
+n=1,000 hnsw {'ef': 160}: recall=1.0000 mean=0.052ms build=0.0s
+Building ivf {'nlist': 31, 'seed': 42}
+n=1,000 ivf {'nprobe': 1}: recall=0.4985 mean=0.016ms build=0.0s
+n=1,000 ivf {'nprobe': 4}: recall=0.8875 mean=0.012ms build=0.0s
+n=1,000 ivf {'nprobe': 16}: recall=1.0000 mean=0.017ms build=0.0s
+n=1,000 ivf {'nprobe': 64}: recall=1.0000 mean=0.025ms build=0.0s
+Building ivfpq {'nlist': 31, 'm': 16, 'keep_raw': 0, 'seed': 42}
+n=1,000 ivfpq {'nprobe': 1}: recall=0.4820 mean=0.027ms build=0.2s
+n=1,000 ivfpq {'nprobe': 4}: recall=0.7650 mean=0.086ms build=0.2s
+n=1,000 ivfpq {'nprobe': 16}: recall=0.8210 mean=0.318ms build=0.2s
+n=1,000 ivfpq {'nprobe': 64}: recall=0.8210 mean=0.603ms build=0.2s
+Building lsh {'tables': 16, 'bits': 12, 'seed': 42}
+n=1,000 lsh {'probes': 1}: recall=0.3450 mean=0.022ms build=0.0s
+n=1,000 lsh {'probes': 4}: recall=0.6695 mean=0.036ms build=0.0s
+n=1,000 lsh {'probes': 8}: recall=0.8080 mean=0.036ms build=0.0s
+n=1,000 lsh {'probes': 13}: recall=0.8515 mean=0.040ms build=0.0s
+Loading 10,000 vectors
+n=10,000 flat {}: recall=1.0000 mean=0.339ms build=0.0s
+Building hnsw {'M': 16, 'ef_construction': 200, 'seed': 42}
+n=10,000 hnsw {'ef': 20}: recall=0.9560 mean=0.035ms build=0.3s
+n=10,000 hnsw {'ef': 40}: recall=0.9925 mean=0.075ms build=0.3s
+n=10,000 hnsw {'ef': 80}: recall=0.9995 mean=0.102ms build=0.3s
+n=10,000 hnsw {'ef': 160}: recall=0.9995 mean=0.166ms build=0.3s
+Building ivf {'nlist': 100, 'seed': 42}
+n=10,000 ivf {'nprobe': 1}: recall=0.4280 mean=0.018ms build=0.2s
+n=10,000 ivf {'nprobe': 4}: recall=0.8050 mean=0.037ms build=0.2s
+n=10,000 ivf {'nprobe': 16}: recall=0.9845 mean=0.118ms build=0.2s
+n=10,000 ivf {'nprobe': 64}: recall=1.0000 mean=0.435ms build=0.2s
+Building ivfpq {'nlist': 100, 'm': 16, 'keep_raw': 0, 'seed': 42}
+n=10,000 ivfpq {'nprobe': 1}: recall=0.3940 mean=0.030ms build=0.9s
+n=10,000 ivfpq {'nprobe': 4}: recall=0.6425 mean=0.093ms build=0.9s
+n=10,000 ivfpq {'nprobe': 16}: recall=0.7025 mean=0.335ms build=0.9s
+n=10,000 ivfpq {'nprobe': 64}: recall=0.7040 mean=1.274ms build=0.9s
+Building lsh {'tables': 16, 'bits': 12, 'seed': 42}
+n=10,000 lsh {'probes': 1}: recall=0.5030 mean=0.051ms build=0.1s
+n=10,000 lsh {'probes': 4}: recall=0.8280 mean=0.135ms build=0.1s
+n=10,000 lsh {'probes': 8}: recall=0.9200 mean=0.167ms build=0.1s
+n=10,000 lsh {'probes': 13}: recall=0.9400 mean=0.215ms build=0.1s
+Loading 100,000 vectors
+n=100,000 flat {}: recall=1.0000 mean=3.398ms build=0.2s
+Building hnsw {'M': 16, 'ef_construction': 200, 'seed': 42}
+n=100,000 hnsw {'ef': 20}: recall=0.9145 mean=0.083ms build=11.0s
+n=100,000 hnsw {'ef': 40}: recall=0.9770 mean=0.121ms build=11.0s
+n=100,000 hnsw {'ef': 80}: recall=0.9960 mean=0.201ms build=11.0s
+n=100,000 hnsw {'ef': 160}: recall=1.0000 mean=0.353ms build=11.0s
+Building ivf {'nlist': 256, 'seed': 42}
+n=100,000 ivf {'nprobe': 1}: recall=0.4000 mean=0.060ms build=0.9s
+n=100,000 ivf {'nprobe': 4}: recall=0.7585 mean=0.208ms build=0.9s
+n=100,000 ivf {'nprobe': 16}: recall=0.9625 mean=0.830ms build=0.9s
+n=100,000 ivf {'nprobe': 64}: recall=1.0000 mean=2.832ms build=0.9s
+Building ivfpq {'nlist': 256, 'm': 16, 'keep_raw': 0, 'seed': 42}
+n=100,000 ivfpq {'nprobe': 1}: recall=0.3475 mean=0.037ms build=2.7s
+n=100,000 ivfpq {'nprobe': 4}: recall=0.5495 mean=0.110ms build=2.7s
+n=100,000 ivfpq {'nprobe': 16}: recall=0.6095 mean=0.390ms build=2.7s
+n=100,000 ivfpq {'nprobe': 64}: recall=0.6125 mean=1.508ms build=2.7s
+Building lsh {'tables': 16, 'bits': 12, 'seed': 42}
+n=100,000 lsh {'probes': 1}: recall=0.6675 mean=0.403ms build=1.1s
+n=100,000 lsh {'probes': 4}: recall=0.9255 mean=1.071ms build=1.1s
+n=100,000 lsh {'probes': 8}: recall=0.9670 mean=1.614ms build=1.1s
+n=100,000 lsh {'probes': 13}: recall=0.9780 mean=2.039ms build=1.1s
+Loading 1,000,000 vectors
+n=1,000,000 flat {}: recall=1.0000 mean=31.855ms build=1.8s
+Building hnsw {'M': 16, 'ef_construction': 200, 'seed': 42}
+n=1,000,000 hnsw {'ef': 20}: recall=0.8525 mean=0.130ms build=203.5s
+n=1,000,000 hnsw {'ef': 40}: recall=0.9335 mean=0.199ms build=203.5s
+n=1,000,000 hnsw {'ef': 80}: recall=0.9825 mean=0.322ms build=203.5s
+n=1,000,000 hnsw {'ef': 160}: recall=0.9945 mean=0.581ms build=203.5s
+Building ivf {'nlist': 256, 'seed': 42}
+n=1,000,000 ivf {'nprobe': 1}: recall=0.4815 mean=0.693ms build=3.5s
+n=1,000,000 ivf {'nprobe': 4}: recall=0.8155 mean=2.525ms build=3.5s
+n=1,000,000 ivf {'nprobe': 16}: recall=0.9785 mean=9.889ms build=3.5s
+n=1,000,000 ivf {'nprobe': 64}: recall=1.0000 mean=36.417ms build=3.5s
+Building ivfpq {'nlist': 256, 'm': 16, 'keep_raw': 0, 'seed': 42}
+n=1,000,000 ivfpq {'nprobe': 1}: recall=0.3500 mean=0.094ms build=9.9s
+n=1,000,000 ivfpq {'nprobe': 4}: recall=0.5015 mean=0.288ms build=9.9s
+n=1,000,000 ivfpq {'nprobe': 16}: recall=0.5395 mean=1.107ms build=9.9s
+n=1,000,000 ivfpq {'nprobe': 64}: recall=0.5430 mean=4.247ms build=9.9s
+Building lsh {'tables': 16, 'bits': 12, 'seed': 42}
+n=1,000,000 lsh {'probes': 1}: recall=0.7445 mean=4.732ms build=11.6s
+n=1,000,000 lsh {'probes': 4}: recall=0.9650 mean=15.694ms build=11.6s
+n=1,000,000 lsh {'probes': 8}: recall=0.9885 mean=23.814ms build=11.6s
+n=1,000,000 lsh {'probes': 13}: recall=0.9900 mean=27.871ms build=11.6s

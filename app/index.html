@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VectorForge</title>
+<style>
+  :root { --paper:#f4f7fb; --ink:#14213a; --muted:#5d6b84; --edge:#c5d0e2; --seen:#d97b00; --hit:#087a55; --query:#b5175b; }
+  body { margin:0 auto; max-width:1040px; padding:24px 16px 64px; background:var(--paper); color:var(--ink);
+         font:16px/1.55 "IBM Plex Sans", system-ui, sans-serif; }
+  h1 { font-size:2rem; margin:0; } h2 { font-size:1.25rem; margin:40px 0 8px; }
+  p { margin:6px 0 14px; color:var(--muted); max-width:70ch; }
+  .lab { display:flex; flex-wrap:wrap; gap:24px; align-items:flex-start; }
+  canvas { background:#fff; border:1px solid var(--edge); width:100%; max-width:640px; aspect-ratio:1; cursor:crosshair; }
+  aside { flex:1; min-width:220px; }
+  input, select, button { font:inherit; padding:8px 10px; border:1px solid var(--edge); border-radius:4px; background:#fff; color:var(--ink); }
+  button { cursor:pointer; background:var(--ink); color:#fff; }
+  #status { font-size:1.1rem; color:var(--ink); min-height:5em; }
+  .key span { display:block; } .key i { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:8px; }
+  form { display:flex; flex-wrap:wrap; gap:8px; } #q { flex:1; min-width:200px; }
+  li { margin:10px 0; } small { color:var(--muted); display:block; }
+</style>
+</head>
+<body>
+<h1>VectorForge</h1>
+<p>A vector search engine written from scratch.</p>
+
+<h2>Watch HNSW find the nearest points</h2>
+<p>Click anywhere to place a query. The search starts in the sparse top layer and works down to the layer holding every point.</p>
+<div class="lab">
+  <canvas id="c" width="640" height="640" tabindex="0" aria-label="HNSW graph; use the button to run a query"></canvas>
+  <aside>
+    <label>Candidate list size (ef) <input id="ef" type="number" value="12" min="5" max="100" style="width:5em"></label>
+    <p><button id="random" type="button">Search a random point</button></p>
+    <p id="status">Waiting for a query.</p>
+    <p class="key">
+      <span><i style="background:var(--query)"></i>Query</span>
+      <span><i style="background:var(--seen)"></i>Distance computed</span>
+      <span><i style="background:var(--hit)"></i>Five results</span>
+    </p>
+  </aside>
+</div>
+
+<h2>Search documents</h2>
+<p id="model"></p>
+<form id="form">
+  <input id="q" placeholder="How do I make bread rise?" aria-label="Search text">
+  <select id="topic" aria-label="Topic filter"><option value="">All topics</option></select>
+  <button>Search</button>
+</form>
+<ol id="results"></ol>
+
+<script>
+const $ = id => document.getElementById(id);
+const get = async url => (await fetch(url)).json();
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name);
+const ctx = $("c").getContext("2d"), S = 640;
+let graph, timer;
+
+function dot(p, r, color) {
+  ctx.beginPath(); ctx.arc(p[0] * S, p[1] * S, r, 0, 7); ctx.fillStyle = color; ctx.fill();
+}
+function line(a, b, color, width) {
+  ctx.beginPath(); ctx.moveTo(a[0] * S, a[1] * S); ctx.lineTo(b[0] * S, b[1] * S);
+  ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke();
+}
+function draw(layer, query, steps, result) {
+  const P = graph.points, nodes = new Set();
+  ctx.clearRect(0, 0, S, S);
+  for (const [l, a, b] of graph.edges) if (l === layer) { line(P[a], P[b], css("--edge"), .6); nodes.add(a).add(b); }
+  for (const i of nodes) dot(P[i], 2.5, css("--muted"));
+  for (const [l, a, b] of steps) if (l === layer) { line(P[a], P[b], css("--seen"), 1.2); dot(P[b], 4, css("--seen")); }
+  if (result) for (const i of result) dot(P[i], 6, css("--hit"));
+  if (query) dot(query, 8, css("--query"));
+}
+async function run(query) {
+  clearInterval(timer);
+  const t = await get(`/trace?x=${query[0]}&y=${query[1]}&ef=${encodeURIComponent($("ef").value)}`);
+  const hits = t.found.filter(i => t.exact.includes(i)).length;
+  let n = matchMedia("(prefers-reduced-motion: reduce)").matches ? t.steps.length : 0;
+  const perTick = Math.max(1, Math.round(t.steps.length / 150));
+  const frame = () => {
+    const done = n >= t.steps.length;
+    const layer = done ? 0 : t.steps[n][0];
+    draw(layer, query, t.steps.slice(0, n), done ? t.found : null);
+    $("status").textContent = done
+      ? `Compared ${new Set(t.steps.map(s => s[2])).size} of ${graph.points.length} points. ` +
+        `${hits} of 5 results match exact search.`
+      : `Searching layer ${layer}. ${n} distances computed.`;
+    if (done) clearInterval(timer);
+    n += perTick;
+  };
+  timer = setInterval(frame, 40); frame();
+}
+$("c").onclick = e => {
+  const r = $("c").getBoundingClientRect();
+  run([(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]);
+};
+$("random").onclick = () => run([Math.random(), Math.random()]);
+$("form").onsubmit = async e => {
+  e.preventDefault();
+  const rows = await get(`/search?q=${encodeURIComponent($("q").value)}&topic=${encodeURIComponent($("topic").value)}`);
+  $("results").replaceChildren(...(rows.length ? rows : [{text: "No matches. Try different words or another topic."}]).map(r => {
+    const li = document.createElement("li"), meta = document.createElement("small");
+    li.textContent = r.text;
+    meta.textContent = r.topic ? `${r.topic}, similarity ${r.score}` : "";
+    li.append(meta);
+    return li;
+  }));
+};
+(async () => {
+  const meta = await get("/meta");
+  $("model").textContent = `${meta.count} passages, embedded with ${meta.model}.`;
+  for (const t of meta.topics) $("topic").add(new Option(t, t));
+  graph = await get("/graph");
+  draw(0, null, [], null);
+})();
+</script>
+</body>
+</html>
