@@ -1,190 +1,88 @@
 # VectorForge design
 
-VectorForge is an in-memory vector search engine with a C++17 implementation and a Python
-interface. It provides an exact baseline and four approximate index variants. The project
-also includes a CLI, a document-search demo and SIFT1M benchmarks.
-
 ## Architecture
+
+VectorForge keeps vectors and indexes in memory. The C++17 core implements scoring and search, while Python exposes the API, CLI and web demo.
 
 ```text
 Python API / CLI / web demo
-            |
-         pybind11
-            |
-         Index
-     +------+-------+--------+
-     |      |       |        |
-   Flat   HNSW     IVF      LSH
-                    |
-                  IVF-PQ
+           |
+      pybind11 bindings
+           |
+       Shared Index
+           |
+   Flat / HNSW / IVF / IVF-PQ / LSH
 ```
 
-The shared `Index` layer manages IDs, vector storage, metadata, deletion, filtering and
-persistence. Index implementations supply the insertion and search logic and serialise their
-own structures. The Python bindings release the GIL during bulk insertion and search.
+The shared index manages IDs, metadata, deletion, filtering and persistence. Each search implementation manages its own index structures.
 
-| Component | Location |
+| Component | Source |
 |---|---|
-| Shared storage and exact search | [index.hpp](include/vectorforge/index.hpp) |
+| Shared index and exact search | [index.hpp](include/vectorforge/index.hpp) |
 | Distance kernels and SIMD dispatch | [distance.hpp](include/vectorforge/distance.hpp) |
 | Graph search | [hnsw.hpp](include/vectorforge/hnsw.hpp) |
-| Inverted lists and quantisation | [ivf.hpp](include/vectorforge/ivf.hpp), [kmeans.hpp](include/vectorforge/kmeans.hpp) |
-| Hash-based search | [lsh.hpp](include/vectorforge/lsh.hpp) |
-| Index creation and persistence | [vectorforge.hpp](include/vectorforge/vectorforge.hpp) |
-| Python bindings | [bindings.cpp](src/bindings.cpp) |
-| API and CLI | [vectorforge/](vectorforge/) |
+| Inverted lists and clustering | [ivf.hpp](include/vectorforge/ivf.hpp), [kmeans.hpp](include/vectorforge/kmeans.hpp) |
+| Hash search | [lsh.hpp](include/vectorforge/lsh.hpp) |
+| Python bindings and interface | [bindings.cpp](src/bindings.cpp), [vectorforge](vectorforge/) |
 
-## Distance and ranking
+## Scoring and search
 
-All indexes use a lower-is-better internal score.
+All indexes use lower-is-better scores. Squared L2 and Euclidean distance have the same mathematical ranking, though their returned values differ.
 
-| Metric | Score | Notes |
-|---|---|---|
-| L2 | Squared Euclidean distance | Preserves Euclidean ranking without a square root |
-| Cosine | `1 - cosine` | Vectors and queries are normalised before scoring |
-| Dot | Negative dot product | Larger dot products rank first |
+| Metric | Score |
+|---|---|
+| `l2` | Sum of squared coordinate differences |
+| `euclidean` | Square root of squared L2 |
+| `cosine` | `1 - cosine similarity` |
+| `dot` | Negative dot product |
 
-The implementation includes scalar distance kernels and AVX2/FMA kernels where the build
-supports them. A bounded max-heap maintains the best K candidates. Ties are ordered by
-internal row number.
+The implementation uses scalar kernels and AVX2/FMA kernels where supported by the build. A bounded max-heap retains the best K candidates.
 
-## Index algorithms
+- **Flat** scores every live vector and supplies the exact baseline.
+- **HNSW** builds a layered proximity graph. Search descends through upper layers and uses a best-first search at the base layer. `M` controls connectivity, `ef_construction` controls construction breadth and `ef` controls query breadth.
+- **IVF** trains centroids with k-means++ seeding and Lloyd iterations. A query selects `nprobe` centroids and scans their lists.
+- **IVF-PQ** quantises residuals into subspace codes and scores them using lookup tables. Keeping raw vectors enables optional exact re-ranking.
+- **LSH** hashes vectors into random-hyperplane buckets. Multi-probe search visits nearby buckets and scores the candidates.
 
-### Flat
+## Storage and updates
 
-Flat scans every live vector and computes its score. It supplies the exact Top-K baseline
-for the benchmarks. Query cost grows with the number and dimensionality of vectors.
+External IDs are unique among live rows. Metadata filters combine equality terms with AND. Deletion marks rows as inactive, and `compact()` rebuilds from live raw vectors. HNSW may traverse deleted nodes to reach other nodes.
 
-### HNSW
+Searches share a read lock. Updates and compaction require an exclusive lock. Parallel HNSW construction uses striped locks. Index files use a versioned binary format with native byte order.
 
-HNSW builds a layered proximity graph. Each node receives a randomly sampled level. Search
-descends greedily through the upper layers and uses best-first traversal at layer 0.
-Neighbour selection can use a diversity heuristic. `M` controls graph connectivity,
-`ef_construction` controls construction search breadth, and `ef` controls query breadth.
-Parallel insertion can change the resulting graph between runs.
+## Cost and limitations
 
-### IVF and IVF-PQ
-
-IVF trains centroids using k-means++ seeding and Lloyd iterations. Each vector is assigned
-to a list. A query ranks the centroids and scans the `nprobe` selected lists. The default
-list count is based on the size of the first inserted batch.
-
-IVF-PQ splits residual vectors into subspaces and stores a code per subspace. Queries score
-codes using lookup tables. With `keep_raw=1`, optional re-ranking can score candidates using
-their original vectors. With `keep_raw=0`, the index retains codes and codebooks without
-the original vectors.
-
-### LSH
-
-LSH hashes vectors with random hyperplanes centred on the first batch's mean. Multi-probe
-search visits the home bucket and buckets obtained by flipping low-margin bits. Candidate
-vectors are scored with the configured distance metric.
-
-## Storage and operations
-
-- **IDs and metadata.** External IDs are unique among live rows. Equality filters combine
-  metadata terms with AND. A selective posting list can be scanned exactly when raw vectors
-  are available and its size is below the configured `prefilter` threshold.
-- **Deletion.** Deleted rows are marked as tombstones. HNSW can still traverse them to reach
-  other nodes. IVF removes the row from its list. `compact()` rebuilds from live raw vectors.
-- **Concurrency.** Searches share a read lock. Updates and compaction take an exclusive
-  lock. HNSW uses striped locks while building in parallel.
-- **Persistence.** Indexes use a versioned binary format. Saves write to a temporary file
-  before renaming it. The format uses native byte order.
-
-## Complexity
-
-Let `N` be the number of rows, `D` the vector dimension, `K` the result count, `C` the number
-of IVF lists and `P` the number probed. `S` denotes scanned candidates, `V` distance evaluations,
-`E` examined graph edges, `L` hash tables, `b` hash bits and `m` PQ subquantisers.
+Let `N` be the number of vectors, `D` their dimension, `K` the requested result count, `C` the number of IVF lists, `P` the number of probed lists and `S` the number of scanned candidates.
 
 | Index | Query cost | Main storage |
 |---|---|---|
 | Flat | O(ND + N log K) | O(ND) |
-| HNSW | O(VD + E + V log V), data dependent | O(ND + NM) expected |
+| HNSW | Data dependent, based on visited nodes and edges | O(ND + NM) expected |
 | IVF | O(CD + C log(P+1) + S(D + log K)) | O(ND + CD + N) |
-| IVF-PQ | O(CD + C log(P+1) + P·256D + S(m + log K)) for L2 | O(Nm + CD + 256D), plus O(ND) if raw vectors are kept |
-| LSH | O(N + LbD + Lb log b + candidate scoring) | O(ND + LN + LbD) |
+| IVF-PQ | Centroid selection, lookup-table construction and O(S(m + log K)) scoring for m subquantisers | O(Nm + CD + 256D), plus O(ND) if raw vectors are kept |
+| LSH | Hashing, bucket probes and candidate scoring, plus an O(N) visited array | O(ND + LN + LbD) for L tables and b bits |
 
-These estimates omit metadata and container overhead. HNSW traversal depends on graph quality
-and search settings. IVF construction includes centroid training and assignment. IVF-PQ adds
-codebook training and encoding. LSH currently allocates an N-sized visited array per query.
+These estimates omit metadata and container overhead. IVF and PQ training depend on the first inserted batch, so it should represent the data. Rebuilding requires raw vectors. Bulk updates block searches until they finish, and saving rewrites the index file. The LSH visited array and IVF-PQ lookup-table construction can add overhead at query time.
 
-Flat construction copies O(ND) values. HNSW construction depends on the number of graph
-nodes and edges visited during insertion. For IVF, assigning vectors costs O(NCD); training
-with `T` sampled vectors and `I` Lloyd iterations costs approximately O((I+1)TCD).
-IVF-PQ adds subspace codebook training and up to O(256ND) work to encode the vectors.
-LSH hashes each vector into `L` tables in O(NLbD) time.
+## SIFT1M methodology
 
-## SIFT1M experiment
+The [SIFT1M dataset](https://github.com/erikbern/ann-benchmarks#data-sets) contains 1,000,000 128-dimensional image descriptors, 10,000 held-out queries and published neighbours. The dataset hash and machine details are recorded in the [L2 metadata](results/sift/metadata.json) and [Euclidean metadata](results/sift_euclidean/metadata.json).
 
-### Dataset and environment
+1. Use the first 1,000, 10,000, 100,000 and 1,000,000 database vectors. Sample 200 held-out queries without replacement using seed 42.
+2. Run squared L2 and Euclidean separately. Compute exact Top-10 IDs with Flat for each size. At one million vectors, distances matched the published neighbours after taking the square root for squared L2. Published ID overlap can differ slightly because of ties.
+3. Request four build workers and use index seed 42. Parallel HNSW construction can vary between runs. LSH construction is serial.
+4. Warm up with five queries, then time three passes of individual Python search calls on one query thread. Recall uses the first pass.
 
-The [ANN-Benchmarks SIFT1M dataset](https://github.com/erikbern/ann-benchmarks#data-sets) contains
-1,000,000 128-dimensional image descriptors, 10,000 held-out queries and published Top-100
-neighbours. The [HDF5 download](https://ann-benchmarks.com/sift-128-euclidean.hdf5) is stored
-under `data/sift/` locally. Its SHA-256 for the recorded run is
-`dd6f0a6ed6b7ebb8934680f861a33ed01ff33991eaee4fd60914d854a0ca5984`.
+The reported settings use HNSW with `M=16` and `ef_construction=200`, IVF with up to 256 lists, IVF-PQ with 16 subquantisers and no raw vectors, and LSH with 16 tables and 12 bits. The CSV files include the query parameter sweeps.
 
-The recorded run used Windows 11, an AMD Ryzen 5 7520U with four physical cores and eight
-logical processors, and 16 GB RAM. Python 3.12.6, NumPy 2.5.5 and h5py 3.16.0 were used.
-The exact C++ compiler version for the installed extension was not recorded. The extension
-hash and environment details are in [metadata.json](results/sift/metadata.json).
+Recall@10 is the mean of `|Exact Top-10 ∩ Retrieved Top-10| / 10` across queries. Speed-up is Flat mean latency divided by index mean latency at the same size and metric. Memory is an index estimate in decimal MB and excludes allocator overhead, temporary buffers and other process memory.
 
-### Method
+The recorded machine used Windows 11, an AMD Ryzen 5 7520U, 16 GB RAM, Python 3.12.6, NumPy 2.5.5 and h5py 3.16.0. The runs used different extension builds, as reflected in their metadata, so timing differences also include build and system variation.
 
-1. Use the first 1K, 10K, 100K and 1M database vectors. Select 200 held-out queries without
-   replacement with seed 42. All indexes and sizes use the same queries.
-2. Search with squared L2 and K=10. Compute exact Top-10 IDs with Flat for each size.
-   At 1M, the square roots of the exact distances matched the published distances for all
-   200 queries. Flat IDs had 0.9995 mean overlap with the published IDs because of ties.
-3. Request four build workers and use index seed 42. HNSW's parallel construction can vary
-   between runs. LSH construction is serial.
-4. Warm up with five queries, then time three passes of individual Python search calls using
-   one query thread. Recall uses the first pass. Report mean and p95 latency, build wall time,
-   speed-up relative to Flat and estimated index memory.
+## Results and validation
 
-Recall@10 is the mean fraction of exact Top-10 IDs returned by the index. The memory estimate
-is in decimal MB and excludes allocator overhead, temporary buffers and other process memory.
+The [README](README.md#sift1m-benchmark-results) summarises the one-million-vector results. The [L2 CSV](results/sift/results.csv) and [Euclidean CSV](results/sift_euclidean/results.csv) contain all sizes, parameter sweeps and p95 latency. The [L2 scaling plot](results/sift/scaling.png) and [Euclidean scaling plot](results/sift_euclidean/scaling.png) show changes with dataset size.
 
-### Results
+HNSW achieved low query latency at the cost of a longer build. IVF-PQ reduced estimated memory with lower recall in the recorded configuration. SIFT1M measures image-descriptor retrieval, so text embeddings may have different trade-offs.
 
-| Vectors | Index and setting | Recall@10 | Mean ms | p95 ms | Speed-up | Build s | Est. MB |
-|---:|---|---:|---:|---:|---:|---:|---:|
-| 100,000 | Flat | 1.0000 | 3.3981 | 3.7548 | 1.00x | 0.160 | 52.1 |
-| 100,000 | HNSW, ef=80 | 0.9960 | 0.2010 | 0.2541 | 16.90x | 10.978 | 68.3 |
-| 100,000 | IVF, nprobe=16 | 0.9625 | 0.8300 | 1.1003 | 4.09x | 0.872 | 53.0 |
-| 100,000 | IVF-PQ, nprobe=16 | 0.6095 | 0.3901 | 0.4182 | 8.71x | 2.713 | 3.6 |
-| 100,000 | LSH, probes=8 | 0.9670 | 1.6139 | 2.5084 | 2.11x | 1.142 | 60.5 |
-| 1,000,000 | Flat | 1.0000 | 31.8554 | 33.9352 | 1.00x | 1.761 | 521.0 |
-| 1,000,000 | HNSW, ef=80 | 0.9825 | 0.3217 | 0.4047 | 99.02x | 203.507 | 682.5 |
-| 1,000,000 | IVF, nprobe=16 | 0.9785 | 9.8891 | 12.3307 | 3.22x | 3.473 | 529.1 |
-| 1,000,000 | IVF-PQ, nprobe=16 | 0.5395 | 1.1066 | 1.3704 | 28.79x | 9.925 | 33.3 |
-| 1,000,000 | LSH, probes=8 | 0.9885 | 23.8139 | 37.8387 | 1.34x | 11.630 | 587.2 |
-
-HNSW uses `M=16` and `ef_construction=200`. IVF uses `min(256, floor(sqrt(N)))` lists.
-IVF-PQ uses 16 subquantisers with raw vectors disabled. LSH uses 16 tables and 12 bits.
-On this sample, HNSW had the lowest latency among the high-recall settings shown and the
-longest build time. IVF-PQ used less estimated index memory with lower recall.
-
-The [CSV](results/sift/results.csv) contains all sizes and parameter sweeps. See the
-[recall/latency plot](results/sift/recall_latency.png) and [scaling plot](results/sift/scaling.png).
-Setup and reproduction commands are in [README.md](README.md#sift1m-benchmark-results).
-
-## Validation
-
-The recorded full test run passed 41 tests, including six SIFT integration tests. The suite
-checks exact scoring, index behaviour, filtering, persistence and SIFT distances against the
-published neighbours. Run `python -m pytest -q` after following the README setup.
-
-## Limitations
-
-- The engine runs in memory on one machine. Saving rewrites the index file.
-- Bulk insertion blocks searches until the write completes.
-- IVF centroids and PQ codebooks are trained on the first batch. Use a representative batch.
-  `compact()` retrains from live vectors and requires raw vectors to be retained.
-- Filters support equality terms joined by AND. The prefilter threshold does not adapt to N.
-- IVF-PQ builds distance tables per probed list for L2 queries.
-- The LSH visited array takes O(N) space per query.
-- Index files use native byte order. The graph visualisation displays two-dimensional points.
-- SIFT1M measures image-descriptor retrieval. Text embeddings may have different trade-offs.
+The recorded full test run passed 55 tests, including SIFT integration tests for distances, exact search, approximate indexes and persistence. Run `python -m pytest -q` after the [Windows setup](README.md#installation-on-windows).
