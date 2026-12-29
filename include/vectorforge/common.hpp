@@ -15,7 +15,7 @@
 namespace vf {
 
 struct Neighbor {
-    float dist;      // smaller is always better
+    float dist;
     uint32_t slot;   // internal row number
     bool operator<(const Neighbor& o) const { return dist < o.dist || (dist == o.dist && slot < o.slot); }
     bool operator>(const Neighbor& o) const { return o < *this; }
@@ -31,7 +31,7 @@ public:
         if (!full()) heap_.push({dist, slot});
         else if (Neighbor{dist, slot} < heap_.top()) { heap_.pop(); heap_.push({dist, slot}); }
     }
-    std::vector<Neighbor> sorted() {  // ascending; empties the heap
+    std::vector<Neighbor> sorted() {
         std::vector<Neighbor> out(heap_.size());
         for (size_t i = out.size(); i-- > 0;) { out[i] = heap_.top(); heap_.pop(); }
         return out;
@@ -113,4 +113,4 @@ private:
     uint64_t size_ = 0;
 };
 
-}  // namespace vf
+}

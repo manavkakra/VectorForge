@@ -25,7 +25,7 @@ inline std::vector<float> kmeans(const float* x, size_t n, size_t dim, size_t k,
     std::vector<size_t> order(n);
     std::iota(order.begin(), order.end(), 0);
     std::shuffle(order.begin(), order.end(), rng);
-    const size_t m = std::min(n, std::max<size_t>(k * 64, 10000));  // training sample
+    const size_t m = std::min(n, std::max<size_t>(k * 64, 10000));
     auto point = [&](size_t i) { return x + order[i] * dim; };
 
     std::vector<float> c(point(0), point(0) + dim);
@@ -63,4 +63,4 @@ inline std::vector<float> kmeans(const float* x, size_t n, size_t dim, size_t k,
     return c;
 }
 
-}  // namespace vf
+}

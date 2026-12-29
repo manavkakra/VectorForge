@@ -9,7 +9,8 @@
 
 namespace vf {
 
-enum class Metric : uint8_t { L2 = 0, Cosine = 1, Dot = 2 };
+// Keep existing values stable for indexes saved with earlier versions.
+enum class Metric : uint8_t { L2 = 0, Cosine = 1, Dot = 2, Euclidean = 3 };
 
 // Runtime switch for comparing SIMD and scalar distance kernels.
 inline bool& simd_enabled() { static bool on = true; return on; }
@@ -67,6 +68,10 @@ inline float l2_sq(const float* a, const float* b, size_t d) {
 #endif
     return l2_scalar(a, b, d);
 }
+// True Euclidean distance. L2 ranking can use l2_sq to avoid the square root.
+inline float euclidean_distance(const float* a, const float* b, size_t d) {
+    return std::sqrt(l2_sq(a, b, d));
+}
 inline float dot(const float* a, const float* b, size_t d) {
 #ifdef VF_AVX2
     if (simd_enabled()) return dot_avx2(a, b, d);
@@ -86,8 +91,9 @@ inline float distance(Metric m, const float* a, const float* b, size_t d) {
     switch (m) {
         case Metric::L2: return l2_sq(a, b, d);
         case Metric::Cosine: return 1.0f - dot(a, b, d);
+        case Metric::Euclidean: return euclidean_distance(a, b, d);
         default: return -dot(a, b, d);
     }
 }
 
-}  // namespace vf
+}

@@ -2,15 +2,16 @@
 import numpy as np
 
 from . import _core
-from ._core import set_simd
+from ._core import euclidean_distance, set_simd
 
-__all__ = ["Index", "set_simd"]
+__all__ = ["Index", "euclidean_distance", "set_simd"]
 
 
 class Index:
-    """kind: 'flat' | 'hnsw' | 'ivf' | 'ivfpq' | 'lsh'.  metric: 'l2' | 'cosine' | 'dot'.
+    """kind: 'flat' | 'hnsw' | 'ivf' | 'ivfpq' | 'lsh'.
+    metric: 'l2' | 'euclidean' | 'cosine' | 'dot'.
 
-    Distances are "smaller is better": squared L2, 1 - cosine, or -dot.
+    Distances are "smaller is better": squared L2, Euclidean, 1 - cosine, or -dot.
     """
 
     def __init__(self, dim, kind="hnsw", metric="l2", **params):
@@ -60,7 +61,7 @@ class Index:
     def __len__(self):
         return len(self._ix)
 
-    def __getattr__(self, name):  # kind, dim, metric, params, memory_bytes
+    def __getattr__(self, name):
         if name == "_ix":
             raise AttributeError(name)
         return getattr(self._ix, name)

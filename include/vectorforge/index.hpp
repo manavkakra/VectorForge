@@ -61,7 +61,6 @@ struct VectorStore {
     }
 };
 
-// Decides whether a row may appear in results (not deleted, passes the filter).
 struct Accept {
     const VectorStore& store;
     const Metadata* filter;
@@ -70,8 +69,6 @@ struct Accept {
     }
 };
 
-// Base class: validation, ids, metadata, deletion, filtering, locking, persistence.
-// Subclasses only implement the index structure itself.
 // Concurrency: any number of searches may run together; writes are exclusive.
 class Index {
 public:
@@ -127,7 +124,6 @@ public:
         return true;
     }
 
-    // Rebuilds the index from live rows only.
     void compact(int threads = 0) {
         std::unique_lock<std::shared_mutex> g(mutex_);
         if (!store_.keep_raw) throw std::logic_error("compact() needs raw vectors (keep_raw=1)");
@@ -236,7 +232,6 @@ private:
     }
 };
 
-// Exact O(N*D) baseline.
 class FlatIndex : public Index {
 public:
     using Index::Index;
@@ -252,4 +247,4 @@ protected:
     }
 };
 
-}  // namespace vf
+}

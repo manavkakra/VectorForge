@@ -38,7 +38,7 @@ protected:
         }
     }
 
-    void erase(uint32_t slot) override {  // swap-remove keeps lists dense
+    void erase(uint32_t slot) override {
         auto& list = lists_[list_of_[slot]];
         auto& codes = codes_[list_of_[slot]];
         const size_t pos = std::find(list.begin(), list.end(), slot) - list.begin();
@@ -79,12 +79,13 @@ protected:
                 if (!accept(s)) continue;
                 float d;
                 if (!m_) d = distance(metric_, q, store_.vec(s), dim());
-                else {  // asymmetric distance: m table lookups
+                else {
                     const uint8_t* code = &codes_[j][i * m_];
                     d = offset;
                     for (size_t sub = 0; sub < m_; ++sub) d += table[sub * ksub_ + code[sub]];
                     // unit vectors: cosine distance = squared L2 / 2
                     if (metric_ == Metric::Cosine) d *= 0.5f;
+                    else if (metric_ == Metric::Euclidean) d = std::sqrt(d);
                 }
                 top.push(d, s);
             }
@@ -170,4 +171,4 @@ private:
     std::vector<uint32_t> list_of_;
 };
 
-}  // namespace vf
+}

@@ -205,7 +205,7 @@ private:
         std::unique_lock<std::mutex> top_lock(entry_lock_);
         uint32_t ep = entry_;
         const int top = max_level_;
-        if (level <= top) top_lock.unlock();  // only a new top level needs exclusivity
+        if (level <= top) top_lock.unlock();
         for (int l = top; l > level; --l) ep = greedy(q, ep, l, true, nullptr);
         const Accept any{store_, nullptr};
         for (int l = std::min(level, top); l >= 0; --l) {
@@ -231,4 +231,4 @@ private:
     std::mutex entry_lock_;
 };
 
-}  // namespace vf
+}

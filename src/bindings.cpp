@@ -23,6 +23,15 @@ static py::list steps_to_list(const std::vector<vf::TraceStep>& steps) {
 }
 
 PYBIND11_MODULE(_core, m) {
+    m.def("euclidean_distance", [](FloatArray a, FloatArray b) {
+        if (a.ndim() != 1 || b.ndim() != 1 || a.shape(0) != b.shape(0) || a.shape(0) == 0)
+            throw std::invalid_argument("expected two non-empty vectors of the same dimension");
+        const size_t dim = size_t(a.shape(0));
+        for (size_t i = 0; i < dim; ++i)
+            if (!std::isfinite(a.data()[i]) || !std::isfinite(b.data()[i]))
+                throw std::invalid_argument("vectors must not contain NaN or inf");
+        return vf::euclidean_distance(a.data(), b.data(), dim);
+    }, py::arg("a"), py::arg("b"), "Return the Euclidean distance between two vectors.");
     py::class_<vf::Index>(m, "Index")
         .def("add", [](vf::Index& self, FloatArray x, IdArray ids, const std::vector<vf::Metadata>& meta, int threads) {
             check(x, self.dim());
@@ -40,7 +49,7 @@ PYBIND11_MODULE(_core, m) {
             py::array_t<float> dists({n, k});
             int64_t* pi = ids.mutable_data();
             float* pd = dists.mutable_data();
-            std::fill(pi, pi + n * k, -1);  // padding when fewer than k results exist
+            std::fill(pi, pi + n * k, -1);
             std::fill(pd, pd + n * k, std::numeric_limits<float>::infinity());
             const vf::SearchParams p{ef, nprobe, rerank, probes, prefilter};
             const float* qp = q.data();
@@ -63,7 +72,12 @@ PYBIND11_MODULE(_core, m) {
         .def_property_readonly("kind", &vf::Index::kind)
         .def_property_readonly("dim", &vf::Index::dim)
         .def_property_readonly("metric", [](const vf::Index& s) {
-            return std::string(s.metric() == vf::Metric::L2 ? "l2" : s.metric() == vf::Metric::Cosine ? "cosine" : "dot");
+            switch (s.metric()) {
+                case vf::Metric::L2: return std::string("l2");
+                case vf::Metric::Cosine: return std::string("cosine");
+                case vf::Metric::Euclidean: return std::string("euclidean");
+                default: return std::string("dot");
+            }
         })
         .def_property_readonly("params", &vf::Index::params)
         .def_property_readonly("next_id", &vf::Index::next_id)
@@ -74,7 +88,8 @@ PYBIND11_MODULE(_core, m) {
         if (metric == "l2") mt = vf::Metric::L2;
         else if (metric == "cosine") mt = vf::Metric::Cosine;
         else if (metric == "dot") mt = vf::Metric::Dot;
-        else throw std::invalid_argument("metric must be 'l2', 'cosine' or 'dot'");
+        else if (metric == "euclidean") mt = vf::Metric::Euclidean;
+        else throw std::invalid_argument("metric must be 'l2', 'euclidean', 'cosine' or 'dot'");
         return vf::make_index(kind, dim, mt, p);
     });
     m.def("load", &vf::load);

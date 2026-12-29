@@ -14,7 +14,7 @@ def main():
     b.add_argument("data")
     b.add_argument("output")
     b.add_argument("--kind", default="hnsw", choices=["flat", "hnsw", "ivf", "ivfpq", "lsh"])
-    b.add_argument("--metric", default="l2", choices=["l2", "cosine", "dot"])
+    b.add_argument("--metric", default="l2", choices=["l2", "euclidean", "cosine", "dot"])
     b.add_argument("--param", action="append", default=[], metavar="NAME=INT", help="e.g. M=32")
     q = sub.add_parser("query", help="search with queries from a .npy file")
     q.add_argument("index")

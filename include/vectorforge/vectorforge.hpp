@@ -1,5 +1,4 @@
 #pragma once
-// Public C++ entry point: factory plus save/load.
 #include <filesystem>
 #include <memory>
 #include "hnsw.hpp"
@@ -57,7 +56,7 @@ inline std::unique_ptr<Index> load(const std::string& path) {
     const auto kind = r.str();
     const auto dim = r.pod<uint64_t>();
     const auto metric = r.pod<uint8_t>();
-    if (metric > 2) throw std::runtime_error("corrupt index file: metric");
+    if (metric > 3) throw std::runtime_error("corrupt index file: metric");
     Params p;
     for (auto n = r.count(16); n > 0; --n) { const auto k = r.str(); p[k] = long(r.pod<int64_t>()); }
     auto index = make_index(kind, dim, Metric(metric), p);
@@ -65,4 +64,4 @@ inline std::unique_ptr<Index> load(const std::string& path) {
     return index;
 }
 
-}  // namespace vf
+}
