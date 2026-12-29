@@ -84,7 +84,9 @@ def configurations(n):
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--dataset", default="data/sift/sift-128-euclidean.hdf5")
-    ap.add_argument("--out", default="results/sift")
+    ap.add_argument("--out", help="output directory (defaults to results/sift or results/sift_euclidean)")
+    ap.add_argument("--metric", choices=["l2", "euclidean"], default="l2",
+                    help="l2 returns squared distances; euclidean returns their square roots")
     ap.add_argument("--sizes", nargs="+", type=int, default=[1000, 10000, 100000, 1000000])
     ap.add_argument("--queries", type=int, default=200)
     ap.add_argument("--repeats", type=int, default=3)
@@ -94,14 +96,13 @@ def main():
     args = ap.parse_args()
     if min(args.sizes) < 1 or args.queries < 1 or args.repeats < 1 or args.threads < 1:
         ap.error("sizes, queries, repeats and threads must be positive")
-    out = Path(args.out)
+    out = Path(args.out or ("results/sift" if args.metric == "l2" else "results/sift_euclidean"))
     out.mkdir(parents=True, exist_ok=True)
     with h5py.File(args.dataset, "r") as f:
         if max(args.sizes) > len(f["train"]) or args.queries > len(f["test"]):
             ap.error("requested sizes exceed dataset")
         if f["train"].shape[1] != 128:
             ap.error("expected 128-dimensional SIFT1M")
-        # Fixed query sample, shared by every size and index.
         qids = np.sort(np.random.default_rng(42).choice(len(f["test"]), args.queries, replace=False))
         q = np.asarray(f["test"][qids], dtype=np.float32)
         official_ids = np.asarray(f["neighbors"][qids, :10])
@@ -109,7 +110,8 @@ def main():
         info = {"started_utc": datetime.now(timezone.utc).isoformat(), "command": sys.argv,
                 "machine": machine_info(), "dataset_sha256": sha256(args.dataset),
                 "extension_sha256": sha256(_core.__file__), "query_sample_seed": 42,
-                "query_indices": qids.tolist(), "k": 10, "metric": "squared L2",
+                "query_indices": qids.tolist(), "k": 10,
+                "metric": "squared L2" if args.metric == "l2" else "Euclidean",
                 "query_threads": 1, "build_threads": args.threads,
                 "timing": "mean and p95 of individual Python calls after 5 warmups",
                 "memory": "VectorForge estimated index bytes, excludes allocator overhead"}
@@ -121,12 +123,13 @@ def main():
                 print(f"Loading {n:,} vectors", flush=True)
                 x = np.asarray(f["train"][:n], dtype=np.float32)
                 start = time.perf_counter()
-                flat = Index(128, "flat", "l2")
+                flat = Index(128, "flat", args.metric)
                 flat.add(x, threads=1)
                 build = time.perf_counter() - start
                 truth, exact_d = flat.search(q, 10, threads=1)
                 if n == len(f["train"]):
-                    np.testing.assert_allclose(np.sqrt(exact_d), official_dist, rtol=1e-5, atol=1e-3)
+                    euclidean_d = np.sqrt(exact_d) if args.metric == "l2" else exact_d
+                    np.testing.assert_allclose(euclidean_d, official_dist, rtol=1e-5, atol=1e-3)
                 _, baseline, p95 = measure(flat, q, 10, args.repeats, {})
 
                 def report(kind, bp, sp, ids, mean, tail, seconds, index):
@@ -151,7 +154,7 @@ def main():
                         continue
                     print(f"Building {kind} {bp}", flush=True)
                     start = time.perf_counter()
-                    index = Index(128, kind, "l2", **bp)
+                    index = Index(128, kind, args.metric, **bp)
                     index.add(x, threads=args.threads)
                     build = time.perf_counter() - start
                     for sp in settings:

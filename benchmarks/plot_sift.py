@@ -17,9 +17,12 @@ def main():
     out = Path(args.out)
     with (out / "results.csv").open(encoding="utf-8", newline="") as f:
         rows = list(csv.DictReader(f))
+    metadata = out / "metadata.json"
+    metric = json.loads(metadata.read_text(encoding="utf-8")).get("metric", "") if metadata.exists() else ""
     sizes = sorted({int(r["n"]) for r in rows})
     selected = sizes[-2:]
     fig, axes = plt.subplots(1, len(selected), figsize=(7 * len(selected), 5), squeeze=False)
+    fig.suptitle(f"SIFT1M · {metric}")
     for ax, n in zip(axes[0], selected):
         for kind in ("flat", "hnsw", "ivf", "ivfpq", "lsh"):
             group = [r for r in rows if int(r["n"]) == n and r["index"] == kind]
@@ -36,6 +39,7 @@ def main():
     plt.close(fig)
 
     fig, (ax, bx) = plt.subplots(1, 2, figsize=(12, 5))
+    fig.suptitle(f"SIFT1M · {metric}")
     settings = {"flat": {}, "hnsw": {"ef": 40}, "ivf": {"nprobe": 16},
                 "ivfpq": {"nprobe": 16}, "lsh": {"probes": 8}}
     for kind, setting in settings.items():

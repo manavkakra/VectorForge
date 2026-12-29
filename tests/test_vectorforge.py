@@ -126,7 +126,7 @@ def test_edge_cases_and_errors(tmp_path):
                 lambda: Index(4, "nope"), lambda: Index(4, "hnsw", typo=1), lambda: Index(10, "ivfpq", m=3)):
         with pytest.raises(ValueError):
             bad()
-    assert len(ix) == 2  # failed batches leave the index untouched
+    assert len(ix) == 2
     (tmp_path / "junk").write_bytes(b"not an index")
     with pytest.raises(RuntimeError):
         Index.load(tmp_path / "junk")

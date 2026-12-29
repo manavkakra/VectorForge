@@ -1,8 +1,4 @@
-"""Demo web app: semantic document search and an HNSW traversal visualiser.
-
-  python app/server.py                  # bundled sample sentences
-  python app/server.py --docs ~/notes   # every paragraph of your .txt / .md files
-"""
+"""Demo web app for document search and HNSW traversal."""
 import argparse
 import json
 import re

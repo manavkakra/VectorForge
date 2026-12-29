@@ -19,7 +19,6 @@ def test_sift_shapes_and_official_distances():
         q = f["test"][:16]
         official = f["neighbors"][:16, :10]
         expected = f["distances"][:16, :10]
-        # Check the published distances directly against the source vectors.
         unique, inverse = np.unique(official, return_inverse=True)
         vectors = f["train"][unique][inverse].reshape(16, 10, 128)
         actual = np.linalg.norm(vectors - q[:, None, :], axis=2)
