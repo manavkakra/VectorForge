@@ -83,7 +83,9 @@ The table shows selected settings at one million vectors. Recall@10 is the mean 
 
 HNSW gave the lowest latency among the high-recall settings shown, with the longest build time. IVF-PQ used substantially less estimated memory at lower recall. Timings include Python call overhead and may vary between runs.
 
-Full size and parameter sweeps are in the [squared-L2 CSV](results/sift/results.csv) and [Euclidean CSV](results/sift_euclidean/results.csv). See the [L2 plots](results/sift/recall_latency.png), [Euclidean plots](results/sift_euclidean/recall_latency.png) and [run metadata](results/sift/metadata.json).
+Full size and parameter sweeps are in the [squared-L2 CSV](results/sift/results.csv) and [Euclidean CSV](results/sift_euclidean/results.csv). See the [L2 recall/latency plot](results/sift/recall_latency.png), [Euclidean recall/latency plot](results/sift_euclidean/recall_latency.png) and [run metadata](results/sift/metadata.json).
+
+Memory trade-offs are shown in the [L2 plot](results/sift/memory_tradeoffs.png) and [Euclidean plot](results/sift_euclidean/memory_tradeoffs.png). They compare estimated index memory by dataset size and against recall and latency at the largest size.
 
 To reproduce the experiments, use new output directories to preserve the recorded results.
 

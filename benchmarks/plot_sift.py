@@ -8,6 +8,58 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.ticker import FuncFormatter, LogLocator, NullFormatter
+
+
+def plot_memory(rows, metric, out):
+    settings = {
+        "flat": ({}, "Flat", "D"),
+        "hnsw": ({"ef": 80}, "HNSW (ef=80)", "o"),
+        "ivf": ({"nprobe": 16}, "IVF (nprobe=16)", "s"),
+        "ivfpq": ({"nprobe": 16}, "IVF-PQ (nprobe=16)", "^"),
+        "lsh": ({"probes": 8}, "LSH (probes=8)", "P"),
+    }
+    largest = max(int(r["n"]) for r in rows)
+    fig, (scale, recall, latency) = plt.subplots(1, 3, figsize=(16, 5))
+    for kind, (setting, label, marker) in settings.items():
+        group = sorted(
+            (r for r in rows if r["index"] == kind and json.loads(r["search_params"]) == setting),
+            key=lambda r: int(r["n"]),
+        )
+        if not group:
+            continue
+        line, = scale.plot(
+            [int(r["n"]) for r in group],
+            [float(r["estimated_index_mb"]) for r in group],
+            marker=marker, linestyle="-", label=label,
+        )
+        at_largest = [r for r in group if int(r["n"]) == largest]
+        if at_largest:
+            row = at_largest[0]
+            memory = float(row["estimated_index_mb"])
+            for ax, value in ((recall, row["recall_at_k"]), (latency, row["latency_ms"])):
+                ax.scatter(memory, float(value), color=line.get_color(), marker=marker,
+                           s=65, edgecolors="white", linewidths=.7, zorder=3)
+
+    scale.set(xscale="log", yscale="log", xlabel="Vectors", ylabel="Estimated index memory (MB)",
+              title="Memory by dataset size")
+    recall.set(xscale="log", xlabel="Estimated index memory (MB)", ylabel="Recall@10",
+               title=f"Recall at N={largest:,}", ylim=(0, 1.05))
+    latency.set(xscale="log", yscale="log", xlabel="Estimated index memory (MB)",
+                ylabel="Mean query latency (ms)", title=f"Latency at N={largest:,}")
+    for ax in (scale, recall, latency):
+        ax.grid(alpha=.3)
+    for ax in (recall, latency):
+        ax.xaxis.set_major_locator(LogLocator(base=10, subs=(1, 3)))
+        ax.xaxis.set_major_formatter(FuncFormatter(lambda value, _: f"{value:g}"))
+        ax.xaxis.set_minor_formatter(NullFormatter())
+    handles, labels = scale.get_legend_handles_labels()
+    if handles:
+        fig.legend(handles, labels, loc="lower center", ncol=len(handles), frameon=False)
+    fig.suptitle(f"SIFT1M memory trade-offs · {metric}")
+    fig.tight_layout(rect=(0, .09, 1, .93))
+    fig.savefig(out / "memory_tradeoffs.png", dpi=150)
+    plt.close(fig)
 
 
 def main():
@@ -58,6 +110,7 @@ def main():
     fig.tight_layout()
     fig.savefig(out / "scaling.png", dpi=150)
     plt.close(fig)
+    plot_memory(rows, metric, out)
 
 
 if __name__ == "__main__":

@@ -83,6 +83,8 @@ The recorded machine used Windows 11, an AMD Ryzen 5 7520U, 16 GB RAM, Python 3.
 
 The [README](README.md#sift1m-benchmark-results) summarises the one-million-vector results. The [L2 CSV](results/sift/results.csv) and [Euclidean CSV](results/sift_euclidean/results.csv) contain all sizes, parameter sweeps and p95 latency. The [L2 scaling plot](results/sift/scaling.png) and [Euclidean scaling plot](results/sift_euclidean/scaling.png) show changes with dataset size.
 
+The [L2 memory plot](results/sift/memory_tradeoffs.png) and [Euclidean memory plot](results/sift_euclidean/memory_tradeoffs.png) use the recorded index estimates. The recall and latency panels use one fixed query setting per index at the largest recorded size. Query settings do not change the stored index size.
+
 HNSW achieved low query latency at the cost of a longer build. IVF-PQ reduced estimated memory with lower recall in the recorded configuration. SIFT1M measures image-descriptor retrieval, so text embeddings may have different trade-offs.
 
 The recorded full test run passed 55 tests, including SIFT integration tests for distances, exact search, approximate indexes and persistence. Run `python -m pytest -q` after the [Windows setup](README.md#installation-on-windows).
