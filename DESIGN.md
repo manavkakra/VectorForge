@@ -87,4 +87,6 @@ The [L2 memory plot](results/sift/memory_tradeoffs.png) and [Euclidean memory pl
 
 HNSW achieved low query latency at the cost of a longer build. IVF-PQ reduced estimated memory with lower recall in the recorded configuration. SIFT1M measures image-descriptor retrieval, so text embeddings may have different trade-offs.
 
+The [build-parameter sweep](results/sift_build_sweep/analysis.md) varies HNSW `M`, IVF `nlist`, PQ `m` and LSH `bits` at 100K and 1M vectors. Query settings stay fixed per index, so the results show the effect of changing construction settings without matching recall. The [1M plot](results/sift_build_sweep/build_sweep_1000000.png) and [CSV](results/sift_build_sweep/results.csv) include build time and estimated memory alongside retrieval quality and latency.
+
 The recorded full test run passed 55 tests, including SIFT integration tests for distances, exact search, approximate indexes and persistence. Run `python -m pytest -q` after the [Windows setup](README.md#installation-on-windows).

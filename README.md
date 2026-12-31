@@ -96,4 +96,10 @@ python benchmarks/benchmark_sift.py --metric euclidean --out results/my_euclidea
 python benchmarks/plot_sift.py --out results/my_euclidean_run
 ```
 
+## Build-parameter experiments
+
+The [SIFT1M build sweep analysis](results/sift_build_sweep/analysis.md) compares HNSW `M`, IVF `nlist`, PQ `m` and LSH `bits` at 100K and 1M vectors. The [CSV](results/sift_build_sweep/results.csv) and [1M plot](results/sift_build_sweep/build_sweep_1000000.png) show recall, latency, build time and estimated memory.
+
+At 1M vectors, HNSW M=16 reached 0.9825 recall at 0.412 ms, while M=32 reached 0.9925 at 0.583 ms with a larger index and longer build. See the analysis for the IVF, IVF-PQ and LSH trade-offs and reproduction commands.
+
 See [DESIGN.md](DESIGN.md) for architecture, algorithm details, experiment methodology and limitations.
